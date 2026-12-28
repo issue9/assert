@@ -214,7 +214,7 @@ func canPointer(k reflect.Kind) bool {
 }
 
 type StringByteRune interface {
-	~string | ~[]byte | ~[]rune
+	string | []byte | []rune // ~string 会导致 Match 的类型断言都分配到 default 分支
 }
 
 // Match 断言 v 是否匹配正则表达式 reg
@@ -251,6 +251,7 @@ func (a *Assertion) NotMatch[T StringByteRune](reg *regexp.Regexp, v T, msg ...a
 //
 // 当有一组依赖 expr 的断言时，可以调用此方法。f 的参数 a 即为当前实例。
 func (a *Assertion) When(expr bool, f func(a *Assertion), msg ...any) *Assertion {
+	a.TB().Helper()
 	if expr {
 		f(a)
 	}

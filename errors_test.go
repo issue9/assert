@@ -32,27 +32,25 @@ func TestAssertion_Error(t *testing.T) {
 func TestAssertion_Panic(t *testing.T) {
 	a := New(t, false)
 
-	f1 := func() {
-		panic("panic message")
-	}
+	strPanic := func() { panic("panic message") }
 
-	a.Panic(f1)
-	a.PanicString(f1, "message")
-	a.PanicType(f1, "abc")
-	a.PanicValue(f1, "panic message")
+	a.Panic(strPanic)
+	a.PanicString(strPanic, "message")
+	a.PanicType(strPanic, "abc")
+	a.PanicValue(strPanic, "panic message")
 
-	f1 = func() {
+	strPanic = func() {
 		panic(errors.New("panic"))
 	}
-	a.PanicType(f1, errors.New("abc"))
+	a.PanicType(strPanic, errors.New("abc"))
 
-	f1 = func() {
+	strPanic = func() {
 		panic(&errorImpl{msg: "panic"})
 	}
-	a.PanicType(f1, &errorImpl{msg: "abc"})
+	a.PanicType(strPanic, &errorImpl{msg: "abc"})
 
-	f1 = func() {}
-	a.NotPanic(f1)
+	strPanic = func() {}
+	a.NotPanic(strPanic)
 }
 
 func TestHasPanic(t *testing.T) {
