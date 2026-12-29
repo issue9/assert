@@ -6,7 +6,6 @@
 package internal
 
 import (
-	"bytes"
 	"reflect"
 	"strings"
 )
@@ -99,8 +98,8 @@ func IsEqual(v1, v2 any) bool {
 	case reflect.Slice, reflect.Array:
 		// vv2.Kind() 与 vv1 的不相同
 		if vv2.Kind() != reflect.Slice && vv2.Kind() != reflect.Array {
-			// 虽然类型不同，但可以相互转换成 vv1 的，如：vv2 是 string，vv2 是 []byte，
-			if vv2Type.ConvertibleTo(vv1Type) {
+			// 虽然类型不同，但可以相互转换成 vv1 的，如：vv2 是 string，vv1 是 []byte，
+			if isByteOrRuneSlice(vv1Type) && vv2Type.ConvertibleTo(vv1Type) {
 				return IsEqual(vv1.Interface(), vv2.Convert(vv1Type).Interface())
 			}
 			return false
@@ -153,7 +152,8 @@ func IsEqual(v1, v2 any) bool {
 		if vv2.Kind() == reflect.String {
 			return vv1.String() == vv2.String()
 		}
-		if vv2Type.ConvertibleTo(vv1Type) { // 考虑 v1 是 string，v2 是 []byte 的情况
+		// 仅允许 byte/rune 序列转换为 string，避免 Go 允许整数转 string，导致 IsEqual("A", 65) 之类的误判。
+		if isByteOrRuneSlice(vv2Type) && vv2Type.ConvertibleTo(vv1Type) {
 			return IsEqual(vv1.Interface(), vv2.Convert(vv1Type).Interface())
 		}
 
@@ -189,47 +189,17 @@ func IsContains(container, item any) bool {
 		iv = iv.Elem()
 	}
 
-	// 判断是字符串的情况
-	switch c := cv.Interface().(type) {
-	case string:
-		switch i := iv.Interface().(type) {
-		case string:
-			return strings.Contains(c, i)
-		case []byte:
-			return strings.Contains(c, string(i))
-		case []rune:
-			return strings.Contains(c, string(i))
-		case byte:
-			return bytes.IndexByte([]byte(c), i) != -1
-		case rune:
-			return bytes.ContainsRune([]byte(c), i)
+	if !cv.IsValid() || !iv.IsValid() { // 类型化 nil 指针
+		return false
+	}
+
+	// 判断是字符串的情况，按 Kind 而非类型断言，以支持命名类型。
+	if c, ok := stringValue(cv, false); ok {
+		i, ok := stringValue(iv, true)
+		if !ok {
+			return false
 		}
-	case []byte:
-		switch i := iv.Interface().(type) {
-		case string:
-			return bytes.Contains(c, []byte(i))
-		case []byte:
-			return bytes.Contains(c, i)
-		case []rune:
-			return strings.Contains(string(c), string(i))
-		case byte:
-			return bytes.IndexByte(c, i) != -1
-		case rune:
-			return bytes.ContainsRune(c, i)
-		}
-	case []rune:
-		switch i := iv.Interface().(type) {
-		case string:
-			return strings.Contains(string(c), i)
-		case []byte:
-			return strings.Contains(string(c), string(i))
-		case []rune:
-			return strings.Contains(string(c), string(i))
-		case byte:
-			return strings.IndexByte(string(c), i) != -1
-		case rune:
-			return strings.ContainsRune(string(c), i)
-		}
+		return strings.Contains(c, i)
 	}
 
 	if (cv.Kind() == reflect.Slice) || (cv.Kind() == reflect.Array) {
@@ -290,6 +260,11 @@ func IsContains(container, item any) bool {
 			return false
 		}
 
+		// MapIndex 要求 key 的类型可赋值给 container 的键类型。
+		if cv.Type().Key() != iv.Type().Key() {
+			return false
+		}
+
 		// 判断所有 item 的项都存在于 container 中
 		for _, key := range iv.MapKeys() {
 			cvItem := cv.MapIndex(key)
@@ -312,16 +287,66 @@ func IsContains(container, item any) bool {
 	return false
 }
 
-// v1 和 v2 不能是 nil，否则会 panic
+// isByteOrRuneSlice 判断 t 是否为元素类型为 byte(uint8) 或 rune(int32) 的切片或数组
+func isByteOrRuneSlice(t reflect.Type) bool {
+	if t.Kind() != reflect.Slice && t.Kind() != reflect.Array {
+		return false
+	}
+	switch t.Elem().Kind() {
+	case reflect.Uint8, reflect.Int32:
+		return true
+	default:
+		return false
+	}
+}
+
+// stringValue 将字符串、byte/rune 序列以及可选的单个 byte/rune 转换成字符串。
+// 按 Kind 判断而非类型断言，以支持命名类型。
+func stringValue(v reflect.Value, allowScalar bool) (string, bool) {
+	if !v.IsValid() {
+		return "", false
+	}
+
+	switch v.Kind() {
+	case reflect.String:
+		return v.String(), true
+	case reflect.Slice:
+		switch v.Type().Elem().Kind() {
+		case reflect.Uint8:
+			bs := make([]byte, v.Len())
+			for i := range bs {
+				bs[i] = byte(v.Index(i).Uint())
+			}
+			return string(bs), true
+		case reflect.Int32:
+			rs := make([]rune, v.Len())
+			for i := range rs {
+				rs[i] = rune(v.Index(i).Int())
+			}
+			return string(rs), true
+		}
+	case reflect.Uint8:
+		if allowScalar {
+			return string([]byte{byte(v.Uint())}), true
+		}
+	case reflect.Int32:
+		if allowScalar {
+			return string(rune(v.Int())), true
+		}
+	}
+	return "", false
+}
+
+// GetType 获取 v1 和 v2 的类型，若值为 nil，则返回 nil 类型
 func GetType(ptr bool, v1, v2 any) (t1, t2 reflect.Type) {
 	t1 = reflect.TypeOf(v1)
 	t2 = reflect.TypeOf(v2)
 
 	if ptr {
-		for t1.Kind() == reflect.Pointer {
+		for t1 != nil && t1.Kind() == reflect.Pointer {
 			t1 = t1.Elem()
 		}
-		for t2.Kind() == reflect.Pointer {
+		for t2 != nil && t2.Kind() == reflect.Pointer {
 			t2 = t2.Elem()
 		}
 	}

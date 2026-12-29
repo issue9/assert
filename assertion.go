@@ -99,7 +99,7 @@ func (a *Assertion) NotNil(expr any, msg ...any) *Assertion {
 	return a.Assert(!internal.IsNil(expr), NewFailure("NotNil", msg, map[string]any{"v": expr}))
 }
 
-// Equal 判断两值值是否相等
+// Equal 判断两值是否相等
 //
 // 该方法法需要两值的类型是相等的，比如 int(8) 和 int16(8) 是相等的，
 // 甚至 map[string]int{"key":5} 和 map[string]int8{"key":5} 也是相等的。
@@ -201,6 +201,12 @@ func isSame(v1, v2 any) bool {
 		return false
 	}
 
+	// slice 的 Pointer() 仅返回底层数组首元素地址，
+	// 同一数组的不同切片（如 s 与 s[:2]）需比较长度与容量才能区分。
+	if rv1.Kind() == reflect.Slice && rv2.Kind() == reflect.Slice {
+		return rv1.Pointer() == rv2.Pointer() && rv1.Len() == rv2.Len() && rv1.Cap() == rv2.Cap()
+	}
+
 	return rv1.Pointer() == rv2.Pointer()
 }
 
@@ -247,10 +253,10 @@ func (a *Assertion) NotMatch[T StringByteRune](reg *regexp.Regexp, v T, msg ...a
 	}
 }
 
-// When 断言 expr 为 true 且在条件成立时调用 f
+// When 在 expr 为 true 时调用 f
 //
 // 当有一组依赖 expr 的断言时，可以调用此方法。f 的参数 a 即为当前实例。
-func (a *Assertion) When(expr bool, f func(a *Assertion), msg ...any) *Assertion {
+func (a *Assertion) When(expr bool, f func(a *Assertion)) *Assertion {
 	a.TB().Helper()
 	if expr {
 		f(a)

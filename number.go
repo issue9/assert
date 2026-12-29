@@ -12,7 +12,7 @@ import (
 
 // Length 断言长度是否为指定的值
 //
-// 对于 v 的要求可参考 [Length]
+// v 可以是 map、string、slice、array、chan 及其指针，其它类型将断言失败。
 func (a *Assertion) Length(v any, l int, msg ...any) *Assertion {
 	a.TB().Helper()
 
@@ -25,7 +25,7 @@ func (a *Assertion) Length(v any, l int, msg ...any) *Assertion {
 
 // NotLength 断言长度不是指定的值
 //
-// 对于 v 的要求可参考 [Length]
+// v 可以是 map、string、slice、array、chan 及其指针，其它类型将断言失败。
 func (a *Assertion) NotLength(v any, l int, msg ...any) *Assertion {
 	a.TB().Helper()
 

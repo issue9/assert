@@ -141,6 +141,21 @@ func TestAssertion_TypeEqual(t *testing.T) {
 	a.TypeEqual(true, v2, v3)
 	a.TypeEqual(true, v2, &v3)
 	a.TypeEqual(true, &v2, &v3)
+
+	t.Run("nil", func(t *testing.T) {
+		out := &bytes.Buffer{}
+		a := New(t, false)
+		a.log = func(args ...any) { fmt.Fprint(out, args...) }
+		a.TypeEqual(true, nil, 1)
+		if !strings.Contains(out.String(), "TypeEqual") {
+			t.Error("TypeEqual(true, nil, 1) 应失败", out.String())
+		}
+		out.Reset()
+		a.TypeEqual(true, nil, nil)
+		if out.Len() > 0 {
+			t.Error("TypeEqual(true, nil, nil) 应通过", out.String())
+		}
+	})
 }
 
 func TestAssertion_Same(t *testing.T) {
@@ -166,6 +181,11 @@ func TestAssertion_Same(t *testing.T) {
 	a.Same(f, f2)
 
 	a.NotSame(5, 5)
+
+	s := []int{1, 2, 3}
+	a.Same(s, s)
+	a.NotSame(s, s[:2])
+	a.Same(s, s[:3:3])
 }
 
 func TestAssertion_Match(t *testing.T) {
@@ -193,6 +213,12 @@ func TestAssertion_When(t *testing.T) {
 	a.When(true, func(a *Assertion) {
 		a.True(true)
 	})
+
+	called := false
+	a.When(false, func(a *Assertion) { called = true })
+	if called {
+		t.Error("expr 为 false 时不应调用 f")
+	}
 }
 
 func TestAssertion_Eventually(t *testing.T) {

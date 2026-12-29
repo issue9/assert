@@ -110,6 +110,10 @@ func TestIsEqual(t *testing.T) {
 	neq(map[int]int{1: 1, 2: 2}, map[int8]int{1: 1, 2: 2})
 	neq([]int{1, 2, 3}, []int{3, 2, 1})
 	neq("5", 5)
+	neq("A", 65)
+	neq("\x05", 5)
+	neq("A", []int{65})
+	neq("A", [1]int{65})
 	neq(true, "true")
 	neq(true, 1)
 	neq(true, "1")
@@ -279,6 +283,30 @@ func TestIsContains(t *testing.T) {
 	fn(false, []int{1, 2, 3}, []int8{1, 3})
 	fn(false, []int{1, 2, 3}, []int{1, 2, 3, 4})
 	fn(false, []int{}, []int{1}) // 空数组
+
+	// 命名类型
+	type myStr string
+	type myBytes []byte
+	type myRunes []rune
+	fn(true, myStr("abc"), myStr("b"))
+	fn(true, myStr("abc"), "b")
+	fn(true, myStr("abc"), myBytes("b"))
+	fn(true, myStr("abc"), myRunes("b"))
+	fn(true, myBytes("abc"), myStr("b"))
+	fn(true, myRunes("abc"), myStr("b"))
+	fn(true, myStr("abc"), byte('b'))
+	fn(true, myStr("abc"), rune('b'))
+
+	// 类型化 nil 指针
+	var nilStr *string
+	s := "abc"
+	fn(false, nilStr, "a")
+	fn(false, "abc", nilStr)
+	fn(true, nilStr, nilStr)
+	fn(true, &s, "b")
+
+	// map 键类型不同
+	fn(false, map[string]int{"a": 1}, map[mapKey]int{"a": 1})
 }
 
 func TestGetType(t *testing.T) {
@@ -291,5 +319,10 @@ func TestGetType(t *testing.T) {
 	p1, p2 = GetType(true, &v, &v)
 	if p1.Kind() != reflect.Int || p2.Kind() != reflect.Int {
 		t.Error("GetType(false,&v, &v)出错\n")
+	}
+
+	p1, p2 = GetType(true, nil, 1)
+	if p1 != nil || p2 == nil || p2.Kind() != reflect.Int {
+		t.Error("GetType(true, nil, 1) 出错", p1, p2)
 	}
 }

@@ -53,7 +53,7 @@ func (a *Assertion) NotDir(path string, msg ...any) *Assertion {
 
 	s, err := os.Stat(path)
 	if err != nil {
-		return a.Assert(true, NewFailure("NotDir", msg, map[string]any{"err": err}))
+		return a.Assert(errors.Is(err, fs.ErrNotExist), NewFailure("NotDir", msg, map[string]any{"err": err}))
 	}
 	return a.Assert(!s.IsDir(), NewFailure("NotDir", msg, nil))
 }
@@ -73,7 +73,7 @@ func (a *Assertion) NotDirFS(fsys fs.FS, path string, msg ...any) *Assertion {
 
 	s, err := fs.Stat(fsys, path)
 	if err != nil {
-		return a.Assert(true, NewFailure("NotDirFS", msg, map[string]any{"err": err}))
+		return a.Assert(errors.Is(err, fs.ErrNotExist), NewFailure("NotDirFS", msg, map[string]any{"err": err}))
 	}
 	return a.Assert(!s.IsDir(), NewFailure("NotDirFS", msg, nil))
 }
