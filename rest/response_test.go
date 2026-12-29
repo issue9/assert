@@ -6,6 +6,7 @@ package rest
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -65,4 +66,33 @@ func TestResponse(t *testing.T) {
 		Status(http.StatusCreated).
 		NotHeader("content-type", "invalid value").
 		BodyEmpty()
+}
+
+func TestRequest_Request_InvalidURL(t *testing.T) {
+	m := &mockTB{}
+	a := assert.New(m, false)
+
+	req := NewRequest(a, http.MethodGet, "://bad-url")
+	a.NotNil(req.Request()).
+		NotNil(req.Do()).
+		True(len(m.errors) > 0)
+}
+
+func TestRequest_Cookie_Nil(t *testing.T) {
+	m := &mockTB{}
+	a := assert.New(m, false)
+
+	req := Get(a, "/get").Cookie(nil)
+	a.NotNil(req.Request()).
+		True(len(m.errors) > 0)
+}
+
+func TestRequest_EncodingBody_MarshalError(t *testing.T) {
+	m := &mockTB{}
+	a := assert.New(m, false)
+
+	req := NewRequest(a, http.MethodPost, "/body").
+		EncodingBody(1, func(any) ([]byte, error) { return nil, errors.New("marshal failed") })
+	a.NotNil(req.Request()).
+		True(len(m.errors) > 0)
 }

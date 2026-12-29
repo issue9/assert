@@ -139,7 +139,11 @@ func (req *Request) Query(key, val string) *Request {
 
 // Cookie 添加 Cookie
 func (req *Request) Cookie(c *http.Cookie) *Request {
-	req.cookies = append(req.cookies, c)
+	req.a.TB().Helper()
+	req.a.NotNil(c)
+	if c != nil {
+		req.cookies = append(req.cookies, c)
+	}
 	return req
 }
 
@@ -184,6 +188,9 @@ func (req *Request) EncodingBody(obj any, marshal func(any) ([]byte, error)) *Re
 
 	data, err := marshal(obj)
 	req.a.NotError(err).NotNil(data)
+	if data == nil {
+		return req
+	}
 	return req.Body(data)
 }
 
@@ -208,6 +215,9 @@ func (req *Request) Request() *http.Request {
 
 	r, err := http.NewRequest(req.method, req.buildPath(), req.body)
 	req.a.NotError(err).NotNil(r)
+	if r == nil {
+		return nil
+	}
 	r.Close = true
 
 	for k, v := range req.headers {

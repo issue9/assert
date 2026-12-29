@@ -167,3 +167,40 @@ func TestRawHandler(t *testing.T) {
 		RawHandler(a, h, req, item.resp)
 	}
 }
+
+type mockTB struct {
+	testing.TB
+	errors []string
+}
+
+func (m *mockTB) Helper() {}
+func (m *mockTB) Error(args ...any) {
+	m.errors = append(m.errors, fmt.Sprint(args...))
+}
+func (m *mockTB) Fatal(args ...any) {
+	m.errors = append(m.errors, fmt.Sprint(args...))
+	panic("fatal")
+}
+
+func TestRawHandler_Malformed(t *testing.T) {
+	tb := &mockTB{}
+	a := assert.New(tb, false)
+
+	RawHandler(a, h, "bad request", "HTTP/1.1 200 OK\r\n\r\n")
+	a.True(len(tb.errors) > 0)
+
+	tb.errors = nil
+	RawHandler(a, h, "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "bad response")
+	a.True(len(tb.errors) > 0)
+}
+
+func TestRawHTTP_Malformed(t *testing.T) {
+	tb := &mockTB{}
+	a := assert.New(tb, false)
+
+	RawHTTP(a, nil, "bad request", "HTTP/1.1 200 OK\r\n\r\n")
+	RawHTTP(a, nil, "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "bad response")
+	// 缺少 scheme 的绝对地址会让 client.Do 返回错误，ret 为 nil
+	RawHTTP(a, nil, "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\n")
+	a.True(len(tb.errors) > 0)
+}

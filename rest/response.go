@@ -28,14 +28,19 @@ type Response struct {
 func (req *Request) Do() *Response {
 	req.a.TB().Helper()
 
+	r := req.Request()
+	if r == nil {
+		return &Response{a: req.a}
+	}
+
 	var err error
 	var resp *http.Response
 	if req.h != nil {
 		w := httptest.NewRecorder()
-		req.h.ServeHTTP(w, req.Request())
+		req.h.ServeHTTP(w, r)
 		resp = w.Result()
 	} else {
-		resp, err = req.client.Do(req.Request())
+		resp, err = req.client.Do(r)
 		req.a.NotError(err).NotNil(resp)
 	}
 
@@ -48,9 +53,7 @@ func (req *Request) Do() *Response {
 	var bs []byte
 	if resp.Body != nil {
 		bs, err = io.ReadAll(resp.Body)
-		if err != io.EOF {
-			req.a.NotError(err)
-		}
+		req.a.NotError(err)
 		req.a.NotError(resp.Body.Close())
 	}
 

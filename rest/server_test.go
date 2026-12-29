@@ -33,3 +33,7 @@ func testServer(s *Server) {
 	s.Close()
 	s.Close()
 }
+
+func TestServer_Close_Nil(t *testing.T) {
+	(&Server{}).Close()
+}

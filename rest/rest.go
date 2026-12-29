@@ -70,15 +70,20 @@ func RawHTTP(a *assert.Assertion, client *http.Client, reqRaw, respRaw string) {
 	a.TB().Helper()
 
 	r, resp := readRaw(a, reqRaw, respRaw)
-	if r == nil {
+	if r == nil || resp == nil {
 		return
 	}
 
 	ret, err := client.Do(r)
 	a.NotError(err).NotNil(ret)
+	if ret == nil {
+		return
+	}
 
 	compare(a, resp, ret.StatusCode, ret.Header, ret.Body)
-	a.NotError(ret.Body.Close())
+	if ret.Body != nil {
+		a.NotError(ret.Body.Close())
+	}
 }
 
 // RawHandler 通过原始数据进行比较请求和返回数据是符合要求
@@ -91,7 +96,7 @@ func RawHandler(a *assert.Assertion, h http.Handler, reqRaw, respRaw string) {
 	a.TB().Helper()
 
 	r, resp := readRaw(a, reqRaw, respRaw)
-	if r == nil {
+	if r == nil || resp == nil {
 		return
 	}
 
@@ -109,6 +114,9 @@ func readRaw(a *assert.Assertion, reqRaw, respRaw string) (*http.Request, *http.
 
 	r, err := http.ReadRequest(bufio.NewReader(bytes.NewBufferString(reqRaw)))
 	a.NotError(err).NotNil(r)
+	if r == nil || resp == nil {
+		return nil, nil
+	}
 	r.RequestURI = "" // 作为 client 不需要此值
 
 	return r, resp
