@@ -47,6 +47,12 @@ func TestRequest_buildPath_URL(t *testing.T) {
 	a.NotError(err).Equal(u.Scheme, "http").Equal(u.Host, "example.com")
 	a.Equal(u.EscapedPath(), "/users/a%2Fb%3Fc=1")
 
+	// 百分号编码中的占位符不区分大小写。
+	req = NewRequest(a, http.MethodGet, "/x/%7bid%7d") // /x/{id}
+	req.Param("id", "a/b")
+	u, err = url.Parse(req.buildPath())
+	a.NotError(err).Equal(u.EscapedPath(), "/x/a%2Fb") // /x/a/b
+
 	// 路径已有 query 时合并，而不是拼出多个 ?
 	req = NewRequest(a, http.MethodGet, "/path?foo=1").Query("bar", "2")
 	a.Equal(req.buildPath(), "/path?bar=2&foo=1")

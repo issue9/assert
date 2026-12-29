@@ -255,6 +255,9 @@ func TestIsContains(t *testing.T) {
 	fn(true, "中文a", "中")
 	fn(true, "中文a", "a")
 	fn(true, "中文a", '中')
+	fn(false, "�", rune(0x110000))
+	fn(false, "abc", rune(-1))
+	fn(false, "abc", []rune{rune('a'), rune(0x110000)})
 
 	fn(true, []int{1, 2, 3}, 1)
 	fn(true, []int{1, 2, 1, 2, 3}, []int{1, 2, 3})

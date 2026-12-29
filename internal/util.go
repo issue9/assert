@@ -8,6 +8,7 @@ package internal
 import (
 	"reflect"
 	"strings"
+	"unicode/utf8"
 )
 
 // 判断一个值是否为空(0, "", false, 空数组等)。
@@ -321,7 +322,11 @@ func stringValue(v reflect.Value, allowScalar bool) (string, bool) {
 		case reflect.Int32:
 			rs := make([]rune, v.Len())
 			for i := range rs {
-				rs[i] = rune(v.Index(i).Int())
+				r := rune(v.Index(i).Int())
+				if !utf8.ValidRune(r) {
+					return "", false
+				}
+				rs[i] = r
 			}
 			return string(rs), true
 		}
@@ -331,7 +336,11 @@ func stringValue(v reflect.Value, allowScalar bool) (string, bool) {
 		}
 	case reflect.Int32:
 		if allowScalar {
-			return string(rune(v.Int())), true
+			r := rune(v.Int())
+			if !utf8.ValidRune(r) {
+				return "", false
+			}
+			return string(r), true
 		}
 	}
 	return "", false

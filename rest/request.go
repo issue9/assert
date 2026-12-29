@@ -204,17 +204,18 @@ func (req *Request) buildPath() string {
 		return req.path // 保留原值，由 http.NewRequest 报告错误
 	}
 
-	// 只替换路径部分，避免参数名与 scheme/host 冲突；
-	// 同时对参数值做路径转义，使 /、? 等字符成为单个路径段。
+	// 只替换路径部分，避免参数名与 scheme/host 冲突。同时对参数值做路径转义，使 /、? 等字符成为单个路径段。
 	escaped := u.EscapedPath()
+	originalEscaped := escaped
 	for key, val := range req.params {
 		placeholder := "{" + key + "}"
 		escapedPlaceholder := url.PathEscape(placeholder)
 		u.Path = strings.ReplaceAll(u.Path, placeholder, val)
-		escaped = strings.ReplaceAll(escaped, placeholder, url.PathEscape(val))
-		escaped = strings.ReplaceAll(escaped, escapedPlaceholder, url.PathEscape(val))
+		escapedVal := url.PathEscape(val)
+		escaped = replaceAllFold(escaped, placeholder, escapedVal)
+		escaped = replaceAllFold(escaped, escapedPlaceholder, escapedVal)
 	}
-	if escaped != u.EscapedPath() {
+	if escaped != originalEscaped {
 		u.RawPath = escaped
 	}
 
@@ -229,6 +230,28 @@ func (req *Request) buildPath() string {
 	}
 
 	return u.String()
+}
+
+func replaceAllFold(s, old, new string) string {
+	if old == "" {
+		return s
+	}
+
+	lowerS := strings.ToLower(s)
+	lowerOld := strings.ToLower(old)
+	var b strings.Builder
+	for start := 0; start <= len(s); {
+		i := strings.Index(lowerS[start:], lowerOld)
+		if i < 0 {
+			b.WriteString(s[start:])
+			break
+		}
+		i += start
+		b.WriteString(s[start:i])
+		b.WriteString(new)
+		start = i + len(old)
+	}
+	return b.String()
 }
 
 // Request 生成 [http.Request] 实例
