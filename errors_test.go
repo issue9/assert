@@ -5,8 +5,10 @@
 package assert
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +53,17 @@ func TestAssertion_Panic(t *testing.T) {
 
 	strPanic = func() {}
 	a.NotPanic(strPanic)
+}
+
+func TestAssertion_PanicType_NilTyp(t *testing.T) {
+	out := &bytes.Buffer{}
+	a := New(t, false)
+	a.log = func(args ...any) { fmt.Fprint(out, args...) }
+
+	a.PanicType(func() { panic("boom") }, nil, "typ 为 nil")
+	if !strings.Contains(out.String(), "PanicType") {
+		t.Error("typ 为 nil 时应输出断言失败信息，而不是 panic", out.String())
+	}
 }
 
 func TestHasPanic(t *testing.T) {

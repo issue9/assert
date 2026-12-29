@@ -38,7 +38,14 @@ func putFailure(f *Failure) {
 }
 
 // SetFailureSprintFunc 设置一个全局的转换方法
-func SetFailureSprintFunc(f FailureSprintFunc) { failureSprint = f }
+//
+// 若 f 为 nil，则恢复为 [DefaultFailureSprint]。
+func SetFailureSprintFunc(f FailureSprintFunc) {
+	if f == nil {
+		f = DefaultFailureSprint
+	}
+	failureSprint = f
+}
 
 // GetFailureSprintFunc 获取当前的 [FailureSprintFunc] 方法
 func GetFailureSprintFunc() FailureSprintFunc { return failureSprint }

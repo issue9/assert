@@ -4,7 +4,12 @@
 
 package assert
 
-import "testing"
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"testing"
+)
 
 func TestDefaultFailureSprint(t *testing.T) {
 	f := NewFailure("A", nil, nil)
@@ -40,5 +45,23 @@ func TestDefaultFailureSprint(t *testing.T) {
 	}
 	if s := DefaultFailureSprint(f); s != "AB 断言失败！反馈以下参数：\nk1=v1\nk2=2\n用户反馈信息：1 2" {
 		t.Error("err8", s)
+	}
+}
+
+func TestSetFailureSprintFunc(t *testing.T) {
+	defer SetFailureSprintFunc(nil)
+
+	SetFailureSprintFunc(nil)
+
+	if GetFailureSprintFunc() == nil {
+		t.Error("SetFailureSprintFunc(nil) 应恢复默认实现")
+	}
+
+	out := &bytes.Buffer{}
+	a := New(t, false)
+	a.log = func(args ...any) { fmt.Fprint(out, args...) }
+	a.True(false)
+	if !strings.Contains(out.String(), "True 断言失败！") {
+		t.Error("默认转换函数未生效", out.String())
 	}
 }

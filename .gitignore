@@ -27,7 +27,10 @@ _testmain.go
 .DS_Store
 
 # ide
-.vscode
-.idea
-.vs
+.vscode/
+.idea/
+.vs/
 *.swp
+
+# ai
+.workbuddy/

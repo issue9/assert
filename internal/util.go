@@ -87,7 +87,8 @@ func IsEqual(v1, v2 any) bool {
 	vv1Type := vv1.Type()
 	vv2Type := vv2.Type()
 
-	if vv1Type.Comparable() && vv2Type.Comparable() && v1 == v2 {
+	// Comparable() 判断的是运行时可比较性，接口字段中可能含有切片等不可比较的动态值。
+	if vv1.Comparable() && vv2.Comparable() && v1 == v2 {
 		return true
 	}
 

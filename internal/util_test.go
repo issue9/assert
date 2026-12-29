@@ -133,6 +133,11 @@ func TestIsEqual(t *testing.T) {
 	eq(p1, p2) // 指针相等
 	p2 = &v2
 	eq(p1, p2) // 指向内容相等
+
+	// 结构体静态可比较，但接口字段中可能含有不可比较的动态值
+	eq(struct{ X any }{[]int{1}}, struct{ X any }{[]int{1}})
+	neq(struct{ X any }{[]int{1}}, struct{ X any }{[]int{2}})
+	neq(struct{ X any }{map[string]int{"a": 1}}, struct{ X any }{map[string]int{"a": 2}})
 }
 
 func TestIsEmpty(t *testing.T) {

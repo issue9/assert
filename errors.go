@@ -71,10 +71,11 @@ func (a *Assertion) PanicString(fn func(), str string, msg ...any) *Assertion {
 func (a *Assertion) PanicType(fn func(), typ any, msg ...any) *Assertion {
 	a.TB().Helper()
 
+	if typ == nil {
+		return a.Assert(false, NewFailure("PanicType", msg, map[string]any{"typ": typ}))
+	}
+
 	if has, m := hasPanic(fn); has {
-		if m == nil {
-			return a
-		}
 
 		t1, t2 := internal.GetType(true, m, typ)
 		return a.Assert(t1 == t2, NewFailure("PanicType", msg, map[string]any{"v1": t1, "v2": t2}))
