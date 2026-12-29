@@ -42,6 +42,10 @@ type Request struct {
 //	resp1 := r.Param("id", "1").Do()
 //	resp2 := r.Param("id", "2").Do()
 func (srv *Server) NewRequest(method, path string) *Request {
+	if srv.server == nil {
+		srv.assertInvalid("NewRequest")
+		return NewRequest(srv.a, method, path)
+	}
 	req := NewRequest(srv.a, method, srv.URL()+path).Client(srv.Server().Client())
 	req.s = srv
 	return req
@@ -55,7 +59,7 @@ func (srv *Server) Put(path string, body []byte) *Request {
 
 // Post 发动 POST 请求
 //
-// body 可以为空，之后通过 [Server.Body] 之类的方法提交。
+// body 可以为空，之后通过 [Request.Body] 之类的方法提交。
 func (srv *Server) Post(path string, body []byte) *Request {
 	return srv.NewRequest(http.MethodPost, path).Body(body)
 }
@@ -195,18 +199,36 @@ func (req *Request) EncodingBody(obj any, marshal func(any) ([]byte, error)) *Re
 }
 
 func (req *Request) buildPath() string {
-	path := req.path
+	u, err := url.Parse(req.path)
+	if err != nil {
+		return req.path // 保留原值，由 http.NewRequest 报告错误
+	}
 
+	// 只替换路径部分，避免参数名与 scheme/host 冲突；
+	// 同时对参数值做路径转义，使 /、? 等字符成为单个路径段。
+	escaped := u.EscapedPath()
 	for key, val := range req.params {
-		key = "{" + key + "}"
-		path = strings.ReplaceAll(path, key, val)
+		placeholder := "{" + key + "}"
+		escapedPlaceholder := url.PathEscape(placeholder)
+		u.Path = strings.ReplaceAll(u.Path, placeholder, val)
+		escaped = strings.ReplaceAll(escaped, placeholder, url.PathEscape(val))
+		escaped = strings.ReplaceAll(escaped, escapedPlaceholder, url.PathEscape(val))
+	}
+	if escaped != u.EscapedPath() {
+		u.RawPath = escaped
 	}
 
 	if len(req.queries) > 0 {
-		path += ("?" + req.queries.Encode())
+		q := u.Query()
+		for key, vals := range req.queries {
+			for _, val := range vals {
+				q.Add(key, val)
+			}
+		}
+		u.RawQuery = q.Encode()
 	}
 
-	return path
+	return u.String()
 }
 
 // Request 生成 [http.Request] 实例

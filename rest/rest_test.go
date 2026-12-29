@@ -204,3 +204,47 @@ func TestRawHTTP_Malformed(t *testing.T) {
 	RawHTTP(a, nil, "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\n")
 	a.True(len(tb.errors) > 0)
 }
+
+func TestRawHandler_HeaderComparison(t *testing.T) {
+	a := assert.New(t, false)
+	tb := &mockTB{}
+	ma := assert.New(tb, false)
+	req := "GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"
+
+	// 实际响应多出的报头应被检出
+	extra := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Extra", "v")
+		w.WriteHeader(http.StatusOK)
+	})
+	RawHandler(ma, extra, req, "HTTP/1.1 200 OK\r\n\r\n")
+	a.True(len(tb.errors) > 0, "实际响应多出的报头应导致失败", tb.errors)
+
+	// 重复报头不能只比较第一个值
+	tb.errors = nil
+	multi := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("X-Multi", "1")
+		w.Header().Add("X-Multi", "2")
+		w.WriteHeader(http.StatusOK)
+	})
+	RawHandler(ma, multi, req, "HTTP/1.1 200 OK\r\nX-Multi: 1\r\n\r\n")
+	a.True(len(tb.errors) > 0, "重复报头应比较全部值", tb.errors)
+
+	// 完全匹配（含重复报头）应通过
+	tb.errors = nil
+	RawHandler(ma, multi, req, "HTTP/1.1 200 OK\r\nX-Multi: 1\r\nX-Multi: 2\r\n\r\n")
+	a.True(len(tb.errors) == 0, tb.errors)
+}
+
+func TestRawHTTP_ExtraHeader(t *testing.T) {
+	a := assert.New(t, false)
+	tb := &mockTB{}
+	ma := assert.New(tb, false)
+	srv := NewTestServer(a, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Extra", "v")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	RawHTTP(ma, srv.Server().Client(), "GET "+srv.URL()+"/ HTTP/1.1\r\n\r\n", "HTTP/1.1 200 OK\r\n\r\n")
+	a.True(len(tb.errors) > 0, "实际响应多出的报头应导致失败", tb.errors)
+}

@@ -33,7 +33,7 @@ func Benchmark1(b *testing.B) {
 func TestHTTP( t *testing.T) {
 	a := assert.New(t, false)
 	
-	srv := rest.NewServer(a, h, nil)
+	srv := rest.NewServer(a, h)
 	a.NotNil(srv)
 	defer srv.Close()
 	
@@ -49,21 +49,26 @@ func TestHTTP( t *testing.T) {
 
 // 也可以直接使用原始数据进行测试
 func TestRaw(t *testing.T) {
-	req :=`POST /users HTTP/1.1
-	Host: example.com
-	Content-type: application/json
-	
-	{"username": "admin", "password":"123"}
-	
-	`
-	
-	// 期望的返回数据
-	resp :=`HTTP/1.1 201
-	Location: https://example.com/users/1
-	`
-
 	a := assert.New(t, false)
-	rest.RawHTTP(a, nil,req, resp)
+	srv := rest.NewTestServer(a, rest.BuildHandler(a, http.StatusCreated, "", map[string]string{
+		"Location": "https://example.com/users/1",
+	}))
+	defer srv.Close()
+
+	req := `POST ` + srv.URL() + `/users HTTP/1.1
+Content-type: application/json
+
+{"username": "admin", "password":"123"}
+
+`
+
+	// 期望的返回数据
+	resp := `HTTP/1.1 201
+Location: https://example.com/users/1
+
+`
+
+	srv.RawHTTP(req, resp)
 }
 ```
 

@@ -49,10 +49,13 @@ func NewTLSServer(a *assert.Assertion, h http.Handler) *Server {
 //
 // 该值可能不是一个固定的值，具体可参考 [httptest.Server.URL] 的相关说明。
 func (srv *Server) URL() string {
-	if srv.server != nil && srv.server.URL != "" {
-		return srv.server.URL
+	if srv.server == nil {
+		return ""
 	}
-	return "https://example.com"
+	if srv.server.URL == "" {
+		srv.server.Client() // 内存网络服务在首次调用 Client 时才会初始化 URL
+	}
+	return srv.server.URL
 }
 
 func (srv *Server) Assertion() *assert.Assertion { return srv.a }
@@ -68,3 +71,9 @@ func (srv *Server) Close() {
 
 // Server 返回 [httptest.Server] 对象
 func (srv *Server) Server() *httptest.Server { return srv.server }
+
+func (srv *Server) assertInvalid(action string) {
+	if srv.a != nil {
+		srv.a.Assert(false, assert.NewFailure(action, nil, nil))
+	}
+}

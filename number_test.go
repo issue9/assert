@@ -59,4 +59,12 @@ func TestAssertion_InDetla(t *testing.T) {
 	a.NotInDelta(10, 10.5, 0.49)
 
 	a.NotInDelta(math.Inf(1), 1, 0.5)
+
+	// 差值按 float64 计算，落在 [-delta, delta] 范围内即通过
+	a.InDelta(0.1+0.2, 0.3, 1e-15)
+	a.InDelta(float64(1<<53), float64(1<<53)+1024, 1024)
+	a.InDelta(5, 5, math.Inf(1))
+
+	a.Panic(func() { a.InDelta(5, 5, -1) }, "delta=%v 非法时应 panic", -1)
+	a.Panic(func() { a.NotInDelta(5, 5, math.NaN()) }, "delta=%v 非法时应 panic", math.NaN())
 }

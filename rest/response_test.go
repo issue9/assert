@@ -96,3 +96,17 @@ func TestRequest_EncodingBody_MarshalError(t *testing.T) {
 	a.NotNil(req.Request()).
 		True(len(m.errors) > 0)
 }
+
+func TestResponse_Resp_BodyFunc(t *testing.T) {
+	a := assert.New(t, false)
+
+	resp := Get(a, "/").Handler(BuildHandler(a, http.StatusOK, "hello", nil)).Do()
+	a.NotNil(resp.Resp()).Equal(resp.Resp().StatusCode, http.StatusOK)
+
+	called := false
+	resp.BodyFunc(func(a *assert.Assertion, body []byte) {
+		called = true
+		a.Equal(string(body), "hello")
+	})
+	a.True(called)
+}

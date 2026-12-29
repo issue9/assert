@@ -97,18 +97,28 @@ func (a *Assertion) BetweenEqualMax[T RealNumber](v, min, max T, msg ...any) *As
 	return a.Assert(v > min && v <= max, NewFailure("BetweenEqualMax", msg, nil))
 }
 
+func checkDelta(delta float64) {
+	if math.IsNaN(delta) || delta < 0 {
+		panic("参数 delta 必须为非负且非 NaN 的值")
+	}
+}
+
 // InDelta 断言 v1 和 v2 的差值小于或等于 delta
+//
+// 差值按 float64 计算；delta 必须为非负且非 NaN 的值，否则直接 panic。
 func (a *Assertion) InDelta[T RealNumber](v1, v2 T, delta float64, msg ...any) *Assertion {
 	a.TB().Helper()
-	v := math.Abs(float64(v1) - float64(v2))
-	return a.Assert(v <= delta, NewFailure("InDelta", msg, nil))
+	checkDelta(delta)
+	return a.Assert(math.Abs(float64(v1)-float64(v2)) <= delta, NewFailure("InDelta", msg, nil))
 }
 
 // NotInDelta 断言 v1 和 v2 的差值大于 delta
+//
+// 差值按 float64 计算；delta 必须为非负且非 NaN 的值，否则直接 panic。
 func (a *Assertion) NotInDelta[T RealNumber](v1, v2 T, delta float64, msg ...any) *Assertion {
 	a.TB().Helper()
-	v := math.Abs(float64(v1) - float64(v2))
-	return a.Assert(v > delta, NewFailure("NotInDelta", msg, nil))
+	checkDelta(delta)
+	return a.Assert(math.Abs(float64(v1)-float64(v2)) > delta, NewFailure("NotInDelta", msg, nil))
 }
 
 // Length 获取对象的长度

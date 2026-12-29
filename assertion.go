@@ -101,7 +101,8 @@ func (a *Assertion) NotNil(expr any, msg ...any) *Assertion {
 
 // Equal 判断两值是否相等
 //
-// 该方法法需要两值的类型是相等的，比如 int(8) 和 int16(8) 是相等的，
+// 除了类型完全相同的两值之外，类型可相互转换的值也会被视为相等，
+// 比如 int(8) 和 int16(8) 是相等的，
 // 甚至 map[string]int{"key":5} 和 map[string]int8{"key":5} 也是相等的。
 func (a *Assertion) Equal(v1, v2 any, msg ...any) *Assertion {
 	a.TB().Helper()
@@ -132,12 +133,13 @@ func (a *Assertion) NotEmpty(expr any, msg ...any) *Assertion {
 	return a.Assert(!internal.IsEmpty(expr), NewFailure("NotEmpty", msg, map[string]any{"v": expr}))
 }
 
-// Contains 断言 container 包含 item 或是包含 item 中的所有项
+// Contains 断言 container 包含 item 或是包含 item 这一连续子序列
 //
 // 若 container 是 string、[]byte 和 []rune 类型，
 // 都将会以字符串的形式判断其是否包含 item。
-// 若 container 是个列表(array、slice、map)则判断其元素中是否包含 item 中的
-// 的所有项，或是 item 本身就是 container 中的一个元素。
+// 若 container 是 array 或 slice，则判断 item 本身是否是其元素，
+// 或是 item 的元素是否按顺序连续出现在 container 中；
+// 若 container 是 map，则判断 item 中所有键值是否都存在于 container。
 func (a *Assertion) Contains(container, item any, msg ...any) *Assertion {
 	a.TB().Helper()
 	return a.Assert(internal.IsContains(container, item), NewFailure("Contains", msg, map[string]any{"container": container, "item": item}))
@@ -168,6 +170,7 @@ func (a *Assertion) NotZero(v any, msg ...any) *Assertion {
 // TypeEqual 断言两个值的类型是否相同
 //
 // ptr 如果为 true，则会在对象为指针时，查找其指向的对象。
+// 若某一值为 nil，则其类型视为 nil，与任何非 nil 值的类型都不相同。
 func (a *Assertion) TypeEqual(ptr bool, v1, v2 any, msg ...any) *Assertion {
 	a.TB().Helper()
 

@@ -43,9 +43,13 @@ func BuildHandlerFunc(a *assert.Assertion, code int, body string, headers map[st
 
 // RawHTTP 通过原始数据进行比较请求和返回数据是符合要求
 //
-// NOTE: 具体可参考 [RawHTTP] 方法。
+// NOTE: 具体可参考包级函数 RawHTTP。
 func (srv *Server) RawHTTP(req, resp string) *Server {
 	srv.Assertion().TB().Helper()
+	if srv.server == nil {
+		srv.assertInvalid("RawHTTP")
+		return srv
+	}
 	RawHTTP(srv.Assertion(), srv.server.Client(), req, resp)
 	return srv
 }
@@ -78,6 +82,13 @@ func RawHTTP(a *assert.Assertion, client *http.Client, reqRaw, respRaw string) {
 	a.NotError(err).NotNil(ret)
 	if ret == nil {
 		return
+	}
+
+	// 传输层会自动补充 Date 与 Content-Length，若期望响应未指定，则不参与比较。
+	for _, k := range []string{"Date", "Content-Length"} {
+		if _, ok := resp.Header[http.CanonicalHeaderKey(k)]; !ok {
+			ret.Header.Del(k)
+		}
 	}
 
 	compare(a, resp, ret.StatusCode, ret.Header, ret.Body)
@@ -125,10 +136,19 @@ func readRaw(a *assert.Assertion, reqRaw, respRaw string) (*http.Request, *http.
 func compare(a *assert.Assertion, resp *http.Response, status int, header http.Header, body io.Reader) {
 	a.Equal(resp.StatusCode, status, "compare 断言失败，状态码的期望值 %d 与实际值 %d 不同", resp.StatusCode, status)
 
+	// 合并期望与实际响应报头的所有键，避免遗漏实际响应多出的报头；
+	// 以 Values 比较完整值列表，以覆盖重复报头。
+	keys := make(map[string]struct{}, len(resp.Header)+len(header))
 	for k := range resp.Header {
-		respV := resp.Header.Get(k)
-		retV := header.Get(k)
-		a.Equal(respV, retV, "compare 断言失败，报头 %s 的期望值 %s 与实际值 %s 不相同", k, respV, retV)
+		keys[http.CanonicalHeaderKey(k)] = struct{}{}
+	}
+	for k := range header {
+		keys[http.CanonicalHeaderKey(k)] = struct{}{}
+	}
+	for k := range keys {
+		respV := resp.Header.Values(k)
+		retV := header.Values(k)
+		a.Equal(respV, retV, "compare 断言失败，报头 %s 的期望值 %v 与实际值 %v 不相同", k, respV, retV)
 	}
 
 	retB, err := io.ReadAll(body)

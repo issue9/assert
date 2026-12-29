@@ -97,7 +97,10 @@ func (f *Failure) User() string {
 
 	switch v := f.user[0].(type) {
 	case string:
-		return fmt.Sprintf(v, f.user[1:]...)
+		if len(f.user) > 1 {
+			return fmt.Sprintf(v, f.user[1:]...)
+		}
+		return v
 	default:
 		return fmt.Sprint(f.user...)
 	}
